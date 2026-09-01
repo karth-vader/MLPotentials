@@ -1,0 +1,103 @@
+# Day 3 toy config - get the NequIP pipeline running end to end on a small
+# subset of the Tosi-Fumi dataset. NOT tuned for accuracy. CPU only.
+#
+#   nequip-train -cn nequip_toy --config-dir configs
+#
+# Deliberately small: 2 layers, 16 features, l_max=1, tiny data subset, 10
+# epochs. Just want a checkpoint out the far end and a force MAE that's going
+# down.
+
+run: [train, test]
+
+# hydra chdir's into the output dir before the datamodule resolves paths, so
+# anchor data paths to the original cwd. Run nequip-train from the repo root.
+hydra:
+  run:
+    dir: runs/${now:%Y-%m-%d_%H-%M-%S}_toy
+
+data_root: ${hydra:runtime.cwd}/data/processed
+
+seed: 123
+cutoff_radius: 6.0          # melt 1st peak ~2.7-3.8 A, 2nd shell ~5-6; 6 A covers 1st + into 2nd
+model_type_names: [Li, Na, K, Cs, X]     # X = united-atom NO3-
+chemical_species: ${model_type_names}
+per_edge_type_cutoff: null
+
+dataloader:
+  _target_: torch.utils.data.DataLoader
+  batch_size: 4
+  num_workers: 0
+
+data:
+  _target_: nequip.data.datamodule.ASEDataModule
+  seed: ${seed}
+  transforms:
+    - _target_: nequip.data.transforms.ChemicalSpeciesToAtomTypeMapper
+      model_type_names: ${model_type_names}
+      chemical_species_to_atom_type_map: ${list_to_identity_dict:${chemical_species}}
+    - _target_: nequip.data.transforms.NeighborListTransform
+      r_max: ${cutoff_radius}
+  # toy_all.extxyz = 4 salts x 120-frame slices concatenated (mlpot.data.subsample
+  # --combine). One file because EMALightningModule takes only one train dataset.
+  split_dataset:
+    - file_path: ${data_root}/toy_all.extxyz
+      train: 0.7
+      val: 0.15
+      test: 0.15
+  train_dataloader: ${dataloader}
+  val_dataloader: ${dataloader}
+  test_dataloader: ${dataloader}
+  stats_manager:
+    _target_: nequip.data.CommonDataStatisticsManager
+    type_names: ${model_type_names}
+
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cpu           # TODO: try mps once the CPU path is known good
+  max_epochs: 10
+  check_val_every_n_epoch: 1
+  log_every_n_steps: 10
+  logger:
+    - _target_: lightning.pytorch.loggers.CSVLogger
+      save_dir: ${hydra:runtime.output_dir}
+      name: metrics
+  callbacks:
+    - _target_: lightning.pytorch.callbacks.ModelCheckpoint
+      monitor: val0_epoch/weighted_sum
+      dirpath: ${hydra:runtime.output_dir}
+      filename: best
+      save_top_k: 1
+      save_last: true
+
+training_module:
+  _target_: nequip.train.EMALightningModule
+  loss:
+    _target_: nequip.train.EnergyForceLoss
+    per_atom_energy: true
+    coeffs:
+      total_energy: 1.0
+      forces: 10.0            # forces matter more than energy for MD stability
+  val_metrics:
+    _target_: nequip.train.EnergyForceMetrics
+    coeffs:
+      total_energy_mae: 1.0
+      forces_mae: 1.0
+  test_metrics: ${training_module.val_metrics}
+  optimizer:
+    _target_: torch.optim.Adam
+    lr: 0.01
+  model:
+    _target_: nequip.model.NequIPGNNModel
+    seed: ${seed}
+    model_dtype: float32
+    type_names: ${model_type_names}
+    r_max: ${cutoff_radius}
+    l_max: 1
+    parity: true
+    num_layers: 2
+    num_features: 16
+    radial_mlp_depth: 1
+    radial_mlp_width: 8
+    avg_num_neighbors: ${training_data_stats:per_type_num_neighbors_mean}
+    per_type_energy_shifts: ${training_data_stats:per_atom_energy_mean}
+    per_type_energy_scales: ${training_data_stats:per_type_forces_rms}
