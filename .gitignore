@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Env / tooling
+.env
+.DS_Store
+.vscode/
+.idea/
+
+# ML training output
+wandb/
+results/
+checkpoints/
+*.pth
+*.pt
+lightning_logs/
+outputs/
+multirun/
+
+# NequIP / Allegro run dirs
+*.log
+processed_dataset*/
+*_deployed.pth
+*.nequip.zip
+
+# Data — too big to track; see docs/project_plan.md for how to regenerate
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.xyz
+*.extxyz
+*.traj
+*.lmp
+*.dump
+*.h5
+*.hdf5
+*.npz
