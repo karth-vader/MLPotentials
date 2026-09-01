@@ -5,6 +5,11 @@
 # The torch build below is the default CPU/MPS one; on the GPU box swap in the
 # CUDA wheels (pytorch-cuda) before installing nequip. TODO: split this into
 # environment.cpu.yml / environment.cuda.yml if it gets annoying.
+#
+# What actually got installed (2026-09-01, osx-arm64): python 3.11.16,
+# torch 2.13.0 (pip wheel — conda-forge has no torch>=2 for arm64), nequip 0.19.1.
+# Heads up: pip torch + conda numpy => OpenMP double-init on macOS, needs
+# KMP_DUPLICATE_LIB_OK=TRUE. See docs/notes.md. Doesn't affect the Linux box.
 
 name: mlpot
 channels:

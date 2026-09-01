@@ -9,6 +9,12 @@ and whether nequip imports. Nothing clever.
 
 from __future__ import annotations
 
+import os
+
+# macOS: pip torch wheel + conda numpy => OpenMP double-init abort. See docs/notes.md.
+# This script is standalone (doesn't import mlpot) so it needs its own copy.
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
 
 def main() -> None:
     try:
