@@ -27,3 +27,18 @@ Chronological. Dump debugging findings here so I don't rediscover them.
     available. Good enough to proceed. The Linux GPU box won't have this issue.
   - Accepting the small "may produce wrong results" risk for local dev only —
     all quantitative runs get re-done on the GPU box.
+
+## Day 2
+
+- Random insertion + Born-Mayer repulsion -> first MD run heated to ~5500 K.
+  Fix: `pre_relax` (capped steepest descent, move <= 0.08 A/step along F until
+  fmax < 20 eV/A) then a 0.5 fs / friction=0.1 melt-in before the real NVT.
+  NaNO3 toy run then held 624 +/- 43 K at 630 K. Good enough.
+- `scipy.special.erfc` instead of `np.vectorize(math.erfc)` in the DSF Coulomb —
+  the vectorize version was the whole cost of a step.
+- Energy drift in the "production" frames (~0.9% over 600 frames, downward).
+  System still annealing out of the random packing. Not fixing for the toy set;
+  Day 4 real dataset needs longer equilibration or an NPT relax first, and to
+  throw away more of the trajectory head. Noted in day2_data.md.
+- extxyz is ~22 MB per 600-frame / 216-atom set. Fine (gitignored) but if the
+  real set is 10x this, switch to the nequip lmdb path or ase .traj.

@@ -37,6 +37,25 @@ mamba activate mlpot
 
 TODO: pin versions once a training run actually goes end to end.
 
+## Data
+
+No DFT/cluster this week, so training labels come from a **classical Tosi-Fumi /
+BMH surrogate** ([`src/mlpot/potentials/tosifumi.py`](src/mlpot/potentials/tosifumi.py)).
+The question becomes "does the MLIP reproduce the *surrogate's* Li->Cs trend",
+with the surrogate swappable for DFT later. Details + caveats in
+[docs/day2_data.md](docs/day2_data.md).
+
+Regenerate the toy set:
+
+```bash
+python -m mlpot.data.make_dataset --salts LiNO3 NaNO3 KNO3 CsNO3 \
+    --n-pairs 108 --equil 3000 --prod 12000 --stride 20 --out data/raw
+```
+
 ## Progress log
 
 - **Day 1** — repo scaffold, `.gitignore`, environment draft, project plan doc.
+- **Day 2** — Tosi-Fumi surrogate potential (united-atom nitrate, FD-checked),
+  melt-cell builder, Langevin dataset generation. Toy set: 4 salts x 600 frames.
+  RDFs show the cation-NO3 first-peak size trend; slow energy drift noted as a
+  known issue for the real run. `mlpot` env built (macOS OpenMP workaround).
