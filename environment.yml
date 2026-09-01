@@ -1,0 +1,26 @@
+# Draft env — NOT version-pinned yet. Will freeze once a full training run works.
+#
+# Note: my laptop is Apple Silicon (arm64, no CUDA). Plan is to do dataset prep +
+# small debug runs locally on CPU/MPS, and do real training on a Linux GPU box.
+# The torch build below is the default CPU/MPS one; on the GPU box swap in the
+# CUDA wheels (pytorch-cuda) before installing nequip. TODO: split this into
+# environment.cpu.yml / environment.cuda.yml if it gets annoying.
+
+name: mlpot
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11          # nequip wasn't happy on 3.13 last time I checked; staying on 3.11
+  - pip
+  - numpy
+  - scipy
+  - matplotlib
+  - pandas
+  - ase                  # structures, trajectories, neighbor lists
+  - jupyterlab
+  - pip:
+      - torch>=2.4       # torch.compile path needs a recent torch; confirm exact ver later
+      - nequip           # pulls in e3nn, torch-geometric-ish deps
+      # - nequip-allegro  # add once I decide NequIP vs Allegro (see project_plan Phase 1/2)
+      - wandb            # training logs; can disable if offline
+      - pymatgen         # composition handling, maybe MP structures for the melt cells
