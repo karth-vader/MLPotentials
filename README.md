@@ -1,0 +1,42 @@
+# MLPotentials — MLIP for ion transport in alkali nitrate melts
+
+Training an E(3)-equivariant machine-learned interatomic potential (NequIP / Allegro,
+[mir-group](https://github.com/mir-group)) for alkali nitrate electrolytes
+(Li+, Na+, K+, Cs+ with NO3-), and checking whether it reproduces the known
+transport trend where the cation transference number rises going Li -> Cs.
+
+Status: **just started (Day 1).** Repo scaffold + scoping only so far.
+
+## Why
+
+Classical MD gets this trend but leans on hand-tuned force fields. Question I want to
+answer: does an MLIP trained on DFT reference data recover the same trend without that
+tuning, and what does it cost to run? After that, benchmark inference/training speed with
+`torch.compile` on one GPU, then look at multi-GPU scaling.
+
+See [docs/project_plan.md](docs/project_plan.md) for the full scoping.
+
+## Layout
+
+```
+data/        raw + processed training data (gitignored, regen instructions in project_plan)
+configs/     NequIP / Allegro training configs
+src/         dataset prep, analysis, transport-property calculations
+notebooks/   exploration, sanity checks, plots
+docs/        project plan, notes, results writeups
+```
+
+## Setup
+
+Draft conda env in [`environment.yml`](environment.yml) — not pinned yet, expect churn.
+
+```bash
+mamba env create -f environment.yml
+mamba activate mlpot
+```
+
+TODO: pin versions once a training run actually goes end to end.
+
+## Progress log
+
+- **Day 1** — repo scaffold, `.gitignore`, environment draft, project plan doc.
