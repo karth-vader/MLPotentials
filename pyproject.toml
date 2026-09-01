@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlpot"
+version = "0.0.1"
+description = "MLIP for ion transport in alkali nitrate melts"
+requires-python = ">=3.11"
+# runtime deps live in environment.yml (conda); this is just so `pip install -e .`
+# puts `mlpot` on the path. Not trying to make this pip-installable standalone.
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
