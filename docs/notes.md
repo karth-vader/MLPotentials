@@ -42,3 +42,15 @@ Chronological. Dump debugging findings here so I don't rediscover them.
   throw away more of the trajectory head. Noted in day2_data.md.
 - extxyz is ~22 MB per 600-frame / 216-atom set. Fine (gitignored) but if the
   real set is 10x this, switch to the nequip lmdb path or ase .traj.
+
+## Day 3
+
+- `KMP_DUPLICATE_LIB_OK=TRUE` now set on the `mlpot` env itself via
+  `conda env config vars set`, so `mamba run -n mlpot ...` picks it up without a
+  prefix. The `os.environ.setdefault` in the code stays as belt-and-suspenders.
+- NequIP 0.19 config gotchas, in order hit: deprecated `chemical_symbols`;
+  Hydra chdir breaks relative data paths (anchor with `${hydra:runtime.cwd}`);
+  `split_dataset` must cover the whole file; `EMALightningModule` = one train
+  dataset only (concat salts). All four in day3_first_training.md.
+- Toy run: 10 epochs, ~57 s CPU, test forces MAE 35.6 meV/A. Pipeline good.
+- MPS: Lightning sees it but config forces CPU. Untested. TODO Day 4.

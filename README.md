@@ -59,3 +59,8 @@ python -m mlpot.data.make_dataset --salts LiNO3 NaNO3 KNO3 CsNO3 \
   melt-cell builder, Langevin dataset generation. Toy set: 4 salts x 600 frames.
   RDFs show the cation-NO3 first-peak size trend; slow energy drift noted as a
   known issue for the real run. `mlpot` env built (macOS OpenMP workaround).
+- **Day 3** — first NequIP config ([`configs/nequip_toy.yaml`](configs/nequip_toy.yaml)),
+  toy training run works end to end (10 epochs, ~57 s CPU, test forces MAE
+  ~36 meV/Å). Four config bugs found and fixed — see
+  [docs/day3_first_training.md](docs/day3_first_training.md). `mlpot` now
+  `pip install -e .`; added `mlpot.data.subsample` and `mlpot.analysis.plot_training`.
