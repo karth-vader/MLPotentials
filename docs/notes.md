@@ -54,3 +54,20 @@ Chronological. Dump debugging findings here so I don't rediscover them.
   dataset only (concat salts). All four in day3_first_training.md.
 - Toy run: 10 epochs, ~57 s CPU, test forces MAE 35.6 meV/A. Pipeline good.
 - MPS: Lightning sees it but config forces CPU. Untested. TODO Day 4.
+
+## Day 4
+
+- Full dataset (equil 12000, 800 frames/salt): Li/K/Cs energy drift now
+  <1.3%, good. But **NaNO3 at 630 K drifted -5.3%** (E/atom -1.652 -> -1.716),
+  and it's in the *second half* of the run, T steady at 630 - i.e. the melt
+  partially froze mid-trajectory. Na is only ~50 K above its experimental Tm and
+  the rigid-ion model's melting point isn't the experimental one, so 630 K sits
+  too close to the model's freezing point.
+  - Fix: added `--temperature` override to make_dataset, regenerating NaNO3 at
+    700 K. Same fix needed for the NaNO3 reference transport run.
+  - General lesson: sampling T should be set relative to the *model's* phase
+    behaviour, not experiment. Should RDF-check every salt for long-range order
+    before trusting it as "liquid".
+- NVE reference run: LiNO3 T drifted 575 -> 607 K over 100 ps (start config not
+  perfectly equilibrated + 1 fs Verlet energy drift). Acceptable for a D trend;
+  tighten with a longer NVT pre-leg / 0.5 fs on the prod box if it matters.

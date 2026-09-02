@@ -73,11 +73,16 @@ def run_one(
     friction_per_fs: float,
     seed: int,
     out_dir: Path,
+    temperature: float | None = None,
 ) -> Path:
     rng = np.random.default_rng(seed)
     model = TosiFumiModel()
     atoms = build_melt(salt, n_pairs=n_pairs, rng=rng)
-    T = SALTS[salt].temperature
+    # the rigid-ion model's melting points don't match experiment, so sometimes
+    # the per-salt table T (which tracks the real Tm) sits too close to the
+    # *model's* freezing point and the melt partially orders mid-run. Allow an
+    # override. See docs/notes.md (NaNO3 froze at 630 K).
+    T = temperature if temperature is not None else SALTS[salt].temperature
 
     fmax = pre_relax(atoms, model)
     print(f"[{salt}] pre-relax done, fmax = {fmax:.1f} eV/A")
@@ -172,6 +177,8 @@ def main() -> None:
     p.add_argument("--friction", type=float, default=0.01, help="1/fs, Langevin")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out", type=Path, default=Path("data/raw"))
+    p.add_argument("--temperature", type=float, default=None,
+                   help="override the per-salt table temperature (K), applied to all --salts")
     args = p.parse_args()
 
     for i, salt in enumerate(args.salts):
@@ -185,6 +192,7 @@ def main() -> None:
             friction_per_fs=args.friction,
             seed=args.seed + i,  # different seed per salt
             out_dir=args.out,
+            temperature=args.temperature,
         )
 
 
