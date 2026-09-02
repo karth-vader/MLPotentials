@@ -1,0 +1,110 @@
+# "Full" run for THIS project's constraints: CPU only, no GPU this week.
+# Bigger than the toy (3 layers, 24 features, more data, ~40 epochs, LR schedule)
+# but still deliberately reduced so it finishes in ~30 min on a laptop CPU.
+# For a proper run use configs/nequip_prod.yaml on a CUDA box.
+#
+#   python -m mlpot.data.subsample data/full/*NO3_*.extxyz --n 400 \
+#       --out data/full --combine full_all
+#   nequip-train -cn nequip_full --config-dir configs
+
+run: [train, test]
+
+hydra:
+  run:
+    dir: runs/${now:%Y-%m-%d_%H-%M-%S}_full
+
+data_root: ${hydra:runtime.cwd}/data/full
+
+seed: 123
+cutoff_radius: 6.0
+model_type_names: [Li, Na, K, Cs, X]
+chemical_species: ${model_type_names}
+per_edge_type_cutoff: null
+
+dataloader:
+  _target_: torch.utils.data.DataLoader
+  batch_size: 8
+  num_workers: 0
+
+data:
+  _target_: nequip.data.datamodule.ASEDataModule
+  seed: ${seed}
+  transforms:
+    - _target_: nequip.data.transforms.ChemicalSpeciesToAtomTypeMapper
+      model_type_names: ${model_type_names}
+      chemical_species_to_atom_type_map: ${list_to_identity_dict:${chemical_species}}
+    - _target_: nequip.data.transforms.NeighborListTransform
+      r_max: ${cutoff_radius}
+  split_dataset:
+    - file_path: ${data_root}/full_all.extxyz
+      train: 0.8
+      val: 0.1
+      test: 0.1
+  train_dataloader: ${dataloader}
+  val_dataloader: ${dataloader}
+  test_dataloader: ${dataloader}
+  stats_manager:
+    _target_: nequip.data.CommonDataStatisticsManager
+    type_names: ${model_type_names}
+
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cpu
+  max_epochs: 40
+  check_val_every_n_epoch: 1
+  log_every_n_steps: 20
+  logger:
+    - _target_: lightning.pytorch.loggers.CSVLogger
+      save_dir: ${hydra:runtime.output_dir}
+      name: metrics
+  callbacks:
+    - _target_: lightning.pytorch.callbacks.ModelCheckpoint
+      monitor: val0_epoch/weighted_sum
+      dirpath: ${hydra:runtime.output_dir}
+      filename: best
+      save_top_k: 1
+      save_last: true
+    - _target_: lightning.pytorch.callbacks.EarlyStopping
+      monitor: val0_epoch/weighted_sum
+      patience: 12
+      min_delta: 1e-4
+
+training_module:
+  _target_: nequip.train.EMALightningModule
+  loss:
+    _target_: nequip.train.EnergyForceLoss
+    per_atom_energy: true
+    coeffs:
+      total_energy: 1.0
+      forces: 10.0
+  val_metrics:
+    _target_: nequip.train.EnergyForceMetrics
+    coeffs:
+      total_energy_mae: 1.0
+      forces_mae: 1.0
+  test_metrics: ${training_module.val_metrics}
+  optimizer:
+    _target_: torch.optim.Adam
+    lr: 0.01
+  lr_scheduler:
+    scheduler:
+      _target_: torch.optim.lr_scheduler.ReduceLROnPlateau
+      factor: 0.6
+      patience: 5
+    monitor: val0_epoch/weighted_sum
+    interval: epoch
+  model:
+    _target_: nequip.model.NequIPGNNModel
+    seed: ${seed}
+    model_dtype: float32
+    type_names: ${model_type_names}
+    r_max: ${cutoff_radius}
+    l_max: 1
+    parity: true
+    num_layers: 3
+    num_features: 24
+    radial_mlp_depth: 1
+    radial_mlp_width: 16
+    avg_num_neighbors: ${training_data_stats:per_type_num_neighbors_mean}
+    per_type_energy_shifts: ${training_data_stats:per_atom_energy_mean}
+    per_type_energy_scales: ${training_data_stats:per_type_forces_rms}
