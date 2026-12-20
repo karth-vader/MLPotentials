@@ -5,7 +5,12 @@ Training an E(3)-equivariant machine-learned interatomic potential (NequIP / All
 (Li+, Na+, K+, Cs+ with NO3-), and checking whether it reproduces the known
 transport trend where the cation transference number rises going Li -> Cs.
 
-Status: **just started (Day 1).** Repo scaffold + scoping only so far.
+Status: **Day 4, in progress.** The toy pipeline runs end to end (dataset generation ->
+NequIP training -> MD -> transport analysis). No production training run yet, and the
+training labels still come from the classical surrogate described under [Data](#data)
+rather than DFT, so what is being tested right now is whether the MLIP reproduces the
+*surrogate's* Li -> Cs trend. Current state, including what is mid-run and a known NaNO3
+freezing issue, is in [docs/STATUS.md](docs/STATUS.md).
 
 ## Why
 
@@ -64,3 +69,9 @@ python -m mlpot.data.make_dataset --salts LiNO3 NaNO3 KNO3 CsNO3 \
   ~36 meV/Å). Four config bugs found and fixed — see
   [docs/day3_first_training.md](docs/day3_first_training.md). `mlpot` now
   `pip install -e .`; added `mlpot.data.subsample` and `mlpot.analysis.plot_training`.
+- **Day 4 (in progress)** — MD driver (`mlpot.md.run_md`), transport analysis
+  (`mlpot.analysis.transport`: MSD per species, diffusion from the MSD slope),
+  `configs/nequip_full.yaml` (reduced CPU run) and `configs/nequip_prod.yaml` (GPU box).
+  Found that the `data/full/` NaNO3 set generated at 630 K partially froze mid-trajectory
+  (energy drift -5.3%): the rigid-ion model's freezing point is not the experimental one, so
+  that salt is being regenerated at 700 K. Li, K and Cs drift under 1.3% and are fine.
