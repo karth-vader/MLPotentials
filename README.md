@@ -5,12 +5,22 @@ Training an E(3)-equivariant machine-learned interatomic potential (NequIP / All
 (Li+, Na+, K+, Cs+ with NO3-), and checking whether it reproduces the known
 transport trend where the cation transference number rises going Li -> Cs.
 
-Status: **Day 4, in progress.** The toy pipeline runs end to end (dataset generation ->
-NequIP training -> MD -> transport analysis). No production training run yet, and the
-training labels still come from the classical surrogate described under [Data](#data)
-rather than DFT, so what is being tested right now is whether the MLIP reproduces the
-*surrogate's* Li -> Cs trend. Current state, including what is mid-run and a known NaNO3
-freezing issue, is in [docs/STATUS.md](docs/STATUS.md).
+Status, 20 Dec 2026: **the pipeline runs end to end and the question is still open.**
+Dataset generation, NequIP training, MD and transport analysis all work, and a toy
+training run completes. There is no production training run, and the labels come from
+the classical surrogate described under [Data](#data) rather than DFT, so the question
+on the table is the weaker one of whether the MLIP reproduces the *surrogate's* trend.
+
+**There is no transport result here, and nothing should be cited as one.** Checked on
+20 Dec 2026, none of the four reference trajectories is in the diffusive regime: LiNO3
+at 575 K is a frozen solid (MSD log-log slope 0.00, cations moving 0.70 Å in 100 ps),
+and the other three are sub-diffusive and ran at 829 to 851 K rather than the 630 to
+740 K in the table below, because production is NVE and the realised temperature was
+never recorded. The surrogate's parameters were never calibrated, so it does not melt
+where experiment does and the per-salt temperatures taken from experiment are the wrong
+ones. Until the reference leg is re-run at verified-molten temperatures there is nothing
+for a learned potential to be compared against. Full account, and the order the remaining
+work has to happen in, in [docs/STATUS.md](docs/STATUS.md).
 
 ## Why
 
@@ -69,7 +79,14 @@ python -m mlpot.data.make_dataset --salts LiNO3 NaNO3 KNO3 CsNO3 \
   ~36 meV/Å). Four config bugs found and fixed — see
   [docs/day3_first_training.md](docs/day3_first_training.md). `mlpot` now
   `pip install -e .`; added `mlpot.data.subsample` and `mlpot.analysis.plot_training`.
-- **Day 4 (in progress)** — MD driver (`mlpot.md.run_md`), transport analysis
+- **20 Dec 2026** — found that no reference trajectory is diffusive (table and
+  explanation in [docs/STATUS.md](docs/STATUS.md)). `mlpot.analysis.transport` now
+  reports the realised temperature, the MSD log-log slope and the net cation
+  displacement, and warns when a fitted diffusion coefficient has nothing behind it;
+  the reference runs all four fail that check. Added `mlpot.md.melt_scan` to find
+  where each salt melts in *this* model rather than in experiment: LiNO3 is molten at
+  1150 K against a nominal 575 K.
+- **Day 4** — MD driver (`mlpot.md.run_md`), transport analysis
   (`mlpot.analysis.transport`: MSD per species, diffusion from the MSD slope),
   `configs/nequip_full.yaml` (reduced CPU run) and `configs/nequip_prod.yaml` (GPU box).
   Found that the `data/full/` NaNO3 set generated at 630 K partially froze mid-trajectory
