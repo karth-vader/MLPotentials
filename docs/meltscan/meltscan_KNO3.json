@@ -1,0 +1,57 @@
+{
+  "start": "data/full/KNO3_T660_np108.extxyz",
+  "scan": [
+    {
+      "temperature_K": 660.0,
+      "mean_realised_T_K": 663.0610856738745,
+      "n_frames": 500,
+      "prod_fs": 15000.0,
+      "D_cation_cm2_s": 2.317867477330998e-06,
+      "D_NO3_cm2_s": 2.6589893852616872e-06,
+      "mean_cation_displacement_A": 1.1735745306740168,
+      "neighbour_spacing_A": 3.5539590062306496,
+      "displacement_in_spacings": 0.3302161135276338,
+      "msd_log_slope": 0.4472311678066167,
+      "molten": false
+    },
+    {
+      "temperature_K": 800.0,
+      "mean_realised_T_K": 804.0249455113823,
+      "n_frames": 500,
+      "prod_fs": 15000.0,
+      "D_cation_cm2_s": 2.3840197089487636e-06,
+      "D_NO3_cm2_s": 2.289560349289638e-06,
+      "mean_cation_displacement_A": 1.3173481403008496,
+      "neighbour_spacing_A": 3.5539590062306496,
+      "displacement_in_spacings": 0.3706706064958349,
+      "msd_log_slope": 0.37418320900151103,
+      "molten": false
+    },
+    {
+      "temperature_K": 950.0,
+      "mean_realised_T_K": 952.3504704468944,
+      "n_frames": 500,
+      "prod_fs": 15000.0,
+      "D_cation_cm2_s": 5.362791329311149e-06,
+      "D_NO3_cm2_s": 3.685457697929146e-06,
+      "mean_cation_displacement_A": 2.0109285707513305,
+      "neighbour_spacing_A": 3.5539590062306496,
+      "displacement_in_spacings": 0.565827733866895,
+      "msd_log_slope": 0.5568737164574056,
+      "molten": false
+    },
+    {
+      "temperature_K": 1100.0,
+      "mean_realised_T_K": 1100.7826216100334,
+      "n_frames": 500,
+      "prod_fs": 15000.0,
+      "D_cation_cm2_s": 9.14676087569005e-06,
+      "D_NO3_cm2_s": 7.985095359858704e-06,
+      "mean_cation_displacement_A": 2.522371354685861,
+      "neighbour_spacing_A": 3.5539590062306496,
+      "displacement_in_spacings": 0.7097356357413652,
+      "msd_log_slope": 0.6441410105810887,
+      "molten": false
+    }
+  ]
+}

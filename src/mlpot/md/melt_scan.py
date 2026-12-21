@@ -17,6 +17,24 @@ nearest-neighbour spacing, so somebody has actually left their cage. Either test
 alone is fooled on a run this short, in opposite directions.
 
 Short runs on purpose. This answers "solid or liquid", not "what is D".
+
+CAVEAT ON NEGATIVE RESULTS, 20 Dec 2026. A "MOLTEN" verdict is hard to fake: you
+cannot diffuse without diffusing. A "solid" verdict from this scan is much weaker
+evidence, and the first run of it showed why. It equilibrates for 3 ps under
+Langevin friction of 0.01/fs, from whatever configuration the dataset left behind,
+and 0.01/fs is heavy enough to damp the dynamics it is trying to measure. Starting
+from an ordered configuration, 3 ps is also nowhere near long enough to melt a
+lattice at any temperature.
+
+The symptom to watch for: in that run NaNO3 came back solid at every temperature
+from 700 to 1150 K with its cation displacement moving only from 0.24 to 0.32
+neighbour spacings across 450 K of heating. Real systems, solid or not, get more
+mobile than that when you heat them by 450 K. That flatness is the scan's own
+settings showing through, not the salt's physics.
+
+Before believing that a salt does not melt: equilibrate for tens of picoseconds,
+drop the friction by about an order of magnitude, and start from a disordered
+configuration (melt it well above the suspected point, then cool into place).
 """
 
 from __future__ import annotations

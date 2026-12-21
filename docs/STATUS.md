@@ -86,13 +86,45 @@ check nobody had written.
 - `mlpot.md.melt_scan` finds the temperature at which a salt is molten **in this
   model**, by running short thermostatted probes up a temperature ladder and
   asking both whether the MSD is still growing linearly and whether the cations
-  have left their cages. Early result: LiNO3 is comfortably molten at 1150 K
-  (slope 1.0, 2.1 neighbour spacings, D = 6.5e-5 cm²/s), against a nominal 575 K.
+  have left their cages. Raw output in `docs/meltscan/`.
+
+### First melt scan, 20 Dec 2026
+
+16 probes, 3 ps equilibration and 15 ps production each, from the last frame of
+each salt's dataset.
+
+| salt | nominal T | 1st probe | 2nd | 3rd | 4th | verdict |
+|---|---|---|---|---|---|---|
+| LiNO3 | 575 K | 700 K, slope 0.72 | 850 K, 0.71 | 1000 K, 0.74 | **1150 K, 0.99** | molten at 1150 K |
+| NaNO3 | 630 K | 700 K, slope 0.08 | 850 K, 0.20 | 1000 K, 0.25 | 1150 K, 0.10 | solid throughout |
+| KNO3 | 660 K | 660 K, slope 0.45 | 800 K, 0.37 | 950 K, 0.56 | 1100 K, 0.64 | solid throughout |
+| CsNO3 | 740 K | 740 K, slope 0.39 | 880 K, 0.36 | 1020 K, 0.34 | 1160 K, 0.52 | solid throughout |
+
+**One result here is usable and three are not.** LiNO3 is genuinely molten at
+1150 K: slope 0.99, 2.13 neighbour spacings, D = 6.5e-5 cm²/s. Diffusion cannot be
+faked, so a positive verdict stands on its own. That alone settles the question the
+dataset table got wrong, since 1150 K is twice the nominal 575 K.
+
+The three "solid throughout" verdicts should not be believed, and the giveaway is
+in the numbers. NaNO3's cation displacement moves from 0.24 to 0.32 neighbour
+spacings across 450 K of heating, and CsNO3's from 0.28 to 0.39. Nothing real is
+that indifferent to being heated by 450 K. The cause is the scan's own settings:
+3 ps of equilibration under Langevin friction of 0.01/fs, started from whatever
+configuration the dataset left behind. That friction is heavy enough to damp the
+motion being measured, and 3 ps will not melt an ordered configuration at any
+temperature. So those three are "this scan could not melt them", not "they do not
+melt".
+
+Re-running the negatives properly means tens of picoseconds of equilibration,
+friction lower by about an order of magnitude, and a disordered starting
+configuration obtained by melting well above the suspected point and cooling into
+place. The caveat is recorded in `melt_scan`'s own docstring so the next reader
+does not take a "solid" at face value.
 
 ## What has to happen next, in order
 
 1. **Melt scan per salt.** Find where each of the four is molten in this model.
-   In progress; the nominal temperatures are all suspect, not just LiNO3's.
+   First pass done, one of four usable; see the melt-scan section above.
 2. **Re-run the reference trajectories** at verified-molten temperatures, long
    enough to reach the diffusive regime, with the realised temperature recorded.
    100 ps was not long enough even for the salts that were liquid. Every one of
