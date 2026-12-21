@@ -57,7 +57,9 @@ _A2_PER_FS_TO_CM2_S = 0.1
 
 
 def probe(start: Path, temperature_K: float, equil_fs: float, prod_fs: float,
-          timestep_fs: float, sample_every_fs: float, seed: int = 0) -> dict:
+          timestep_fs: float, sample_every_fs: float, seed: int = 0,
+          friction_per_fs: float = 0.01, premelt_K: float | None = None,
+          premelt_fs: float = 0.0) -> dict:
     atoms = read(start, index="-1")
     atoms.calc = TosiFumiCalculator(TosiFumiModel())
     rng = np.random.default_rng(seed)
@@ -67,11 +69,46 @@ def probe(start: Path, temperature_K: float, equil_fs: float, prod_fs: float,
     dt = timestep_fs * units.fs
     stride = max(1, int(sample_every_fs / timestep_fs))
 
+    # DO NOT TRUST THIS PATH YET, 21 Dec 2026. The intent below is sound, but
+    # the one run of it so far produced physically impossible results: with
+    # --premelt-K 2000, LiNO3 came back LESS mobile at 850 K than at 700 K,
+    # D falling from 1.5e-6 to 9.1e-8 cm2/s while the slope fell from 0.49 to
+    # 0.05. Heating a system cannot do that, so the protocol, not the salt, is
+    # what the numbers describe.
+    #
+    # The likely cause: this cell is at FIXED VOLUME, built for a density near
+    # the melting point. Holding it at 2000 K there is not "melt it" but "melt
+    # it at enormous pressure", and cooling out of that may be freezing in a
+    # pressurised, jammed configuration rather than relaxing to a liquid.
+    #
+    # Before using this again: premelt only modestly above the suspected
+    # melting point (nearer 1400 K than 2000 K for these salts), or do the
+    # premelt at constant pressure so the cell can expand, and check that D
+    # rises monotonically with temperature before reading any verdict.
+    #
+    # Approach the target temperature from ABOVE when asked. A lattice heated
+    # from below can sit superheated well past its own melting point for the
+    # few picoseconds a short scan watches it, because melting has to nucleate
+    # and nothing in a small periodic box of ordered ions offers a nucleation
+    # site. Coming down from a liquid has no such barrier, so a salt that is
+    # solid on the way up and liquid on the way down was never really solid at
+    # that temperature -- it was a scan too short to let it melt.
+    if premelt_K is not None and premelt_fs > 0:
+        hot = Langevin(atoms, timestep=dt, temperature_K=premelt_K,
+                       friction=friction_per_fs / units.fs, rng=rng)
+        hot.run(int(premelt_fs / timestep_fs))
+
     # Thermostatted throughout, unlike the production driver. The question here
     # is only whether the system is liquid at a KNOWN temperature, so holding
     # the temperature matters more than leaving the dynamics undistorted.
+    #
+    # Friction is a knob because the default 0.01/fs is heavy enough to damp
+    # the very motion being measured: it couples each ion to the bath on a
+    # 100 fs timescale, comparable to the cage-escape time it is trying to
+    # detect. Lower it by about an order of magnitude for a verdict you intend
+    # to believe.
     dyn = Langevin(atoms, timestep=dt, temperature_K=temperature_K,
-                   friction=0.01 / units.fs, rng=rng)
+                   friction=friction_per_fs / units.fs, rng=rng)
     dyn.run(int(equil_fs / timestep_fs))
 
     frames, temps = [], []
@@ -108,6 +145,10 @@ def probe(start: Path, temperature_K: float, equil_fs: float, prod_fs: float,
         "neighbour_spacing_A": float(spacing),
         "displacement_in_spacings": float(disp.mean() / spacing),
         "msd_log_slope": slope,
+        "equil_fs": equil_fs,
+        "friction_per_fs": friction_per_fs,
+        "premelt_K": premelt_K,
+        "premelt_fs": premelt_fs,
         # Both tests, because on a run this short they fail in different ways:
         # the slope can look diffusive while nothing has actually left its cage,
         # and the distance can fall short simply because the run is brief.
@@ -123,13 +164,27 @@ def main() -> None:
     p.add_argument("--prod-fs", type=float, default=30000.0)
     p.add_argument("--timestep", type=float, default=1.0)
     p.add_argument("--sample-every-fs", type=float, default=30.0)
+    p.add_argument("--friction", type=float, default=0.01,
+                   help="Langevin friction in 1/fs. The 0.01 default damps the "
+                        "motion being measured; use ~0.001 for a believable "
+                        "negative verdict.")
+    p.add_argument("--premelt-K", type=float, default=None,
+                   help="EXPERIMENTAL, gives wrong answers at 2000 K in this "
+                        "fixed-volume cell (see probe()). Disorder the start "
+                        "configuration at this temperature before cooling to "
+                        "each target, so the target is approached from the "
+                        "liquid side. Check that D rises with T before "
+                        "believing any verdict from it.")
+    p.add_argument("--premelt-fs", type=float, default=0.0)
     p.add_argument("--out", type=Path, default=None)
     args = p.parse_args()
 
     results = []
     for T in args.temperatures:
         r = probe(args.start, T, args.equil_fs, args.prod_fs,
-                  args.timestep, args.sample_every_fs)
+                  args.timestep, args.sample_every_fs,
+                  friction_per_fs=args.friction,
+                  premelt_K=args.premelt_K, premelt_fs=args.premelt_fs)
         results.append(r)
         print(f"  T={T:6.0f} K (realised {r['mean_realised_T_K']:6.0f})  "
               f"D_cation={r['D_cation_cm2_s']:.3e} cm2/s  "
