@@ -65,6 +65,30 @@ def diffusion_from_msd(times_fs: np.ndarray, msd: np.ndarray,
     return slope / 6.0
 
 
+def msd_log_slope(times_fs: np.ndarray, msd: np.ndarray,
+                  fit_lo: float = 0.2, fit_hi: float = 0.8) -> float:
+    """d log(MSD) / d log(t) over the same window D is fitted on.
+
+    This is the test of whether fitting a diffusion coefficient means anything.
+    Einstein diffusion gives MSD proportional to t, so the slope is 1. A solid
+    gives an MSD that rises once and then flattens as every particle reaches the
+    wall of its cage, so the slope falls towards 0 while a straight-line fit
+    through the flat part still returns a confident, meaningless D.
+
+    Unlike "how far did the cations get", this does not depend on how long the
+    run is. A genuine melt at D = 1.6e-6 cm2/s covers only about 3 Angstrom net
+    in 100 ps, less than one neighbour spacing, so a distance threshold calls
+    real liquids solid on short runs. The slope does not have that problem.
+    """
+    n = len(times_fs)
+    a, b = int(n * fit_lo), int(n * fit_hi)
+    t, m = times_fs[a:b], msd[a:b]
+    good = m > 0
+    if good.sum() < 3:
+        return float("nan")
+    return float(np.polyfit(np.log(t[good]), np.log(m[good]), 1)[0])
+
+
 # atomic number -> label. 0 is our united-atom nitrate ("X").
 _Z_LABEL = {0: "NO3", 3: "Li", 11: "Na", 19: "K", 55: "Cs"}
 _A2_PER_FS_TO_CM2_S = 1e-16 / 1e-15  # (Angstrom^2 -> cm^2) / (fs -> s) = 0.1
@@ -93,10 +117,34 @@ def analyse(traj_path: Path, dt_fs: float, n_blocks: int = 4) -> dict:
             block_D[z].append(diffusion_from_msd(t_b, m))
 
     cation_z = next((z for z in D if z != 0), None)
+
+    # Is this trajectory diffusive at all? A fitted slope is returned whether or
+    # not there is anything to fit: a vibrating solid has an MSD that rises and
+    # then flattens, and a straight line through the middle of it comes back with
+    # a confident, meaningless D. The LiNO3 reference run at 575 K read
+    # 1.6e-9 cm2/s this way while its cations covered 0.70 Angstrom in 100 ps,
+    # which is rattling inside a cage, not transport. Nothing in the pipeline
+    # asked, so nothing said.
+    #
+    # The test is the log-log slope of MSD against t over the window D is fitted
+    # on: 1 for Einstein diffusion, falling to 0 for a caged solid. Reported, not
+    # enforced -- the caller is told, loudly, and decides.
+    realised_T = float(np.mean([f.get_temperature() for f in frames[::max(1, len(frames)//50)]]))
+    spacing = float((frames[0].get_volume() / len(numbers)) ** (1.0 / 3.0))
+    net = np.linalg.norm(unwrapped[-1] - unwrapped[0], axis=-1)
+    cat_disp = float(net[numbers == cation_z].mean()) if cation_z is not None else float("nan")
+    log_slope = msd_log_slope(times, msd[cation_z]) if cation_z is not None else float("nan")
+
     result = {
         "trajectory": str(traj_path),
         "n_frames": len(frames),
         "dt_fs": dt_fs,
+        "realised_temperature_K": realised_T,
+        "neighbour_spacing_A": spacing,
+        "mean_cation_displacement_A": cat_disp,
+        "displacement_in_spacings": cat_disp / spacing,
+        "msd_log_slope": log_slope,
+        "diffusive": bool(log_slope > 0.8),
         "D_cm2_s": {},
         "D_stderr_cm2_s": {},
     }
@@ -136,7 +184,15 @@ def main() -> None:
         results.append(r)
         tc = r.get("t_cation")
         tc_s = f"{tc:.3f} +/- {r.get('t_cation_stderr', float('nan')):.3f}" if tc else "n/a"
-        print(f"{t.name}: D {r['D_cm2_s']}  t+ = {tc_s}")
+        d = {k: f"{v:.3e}" for k, v in r["D_cm2_s"].items()}
+        print(f"{t.name}: T={r['realised_temperature_K']:.0f} K  D {d}  t+ = {tc_s}")
+        print(f"  MSD log-log slope {r['msd_log_slope']:.2f} (1.0 = diffusive, 0 = caged); "
+              f"cations moved {r['mean_cation_displacement_A']:.2f} A "
+              f"= {r['displacement_in_spacings']:.2f} neighbour spacings")
+        if not r["diffusive"]:
+            print(f"  NOT DIFFUSIVE: treat D and t+ above as meaningless, this trajectory "
+                  f"is not a liquid. Check the temperature against the MODEL's melting "
+                  f"point (mlpot.md.melt_scan), not the experimental one.")
     if args.out:
         args.out.write_text(json.dumps(results, indent=2))
         print(f"wrote {args.out}")
