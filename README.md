@@ -31,6 +31,69 @@ tuning, and what does it cost to run? After that, benchmark inference/training s
 
 See [docs/project_plan.md](docs/project_plan.md) for the full scoping.
 
+## Where this came from
+
+This is the personal-project version of what I do at PNNL, where I compute potentials of mean
+force for ion pairing in water with a machine learning potential, using umbrella sampling and
+WHAM on a supercomputer. That work is about two ions in water. I wanted the version where the
+ions are the solvent, because a molten salt has no spectator and everything is interacting with
+everything.
+
+**Graduate Machine Learning for Materials Science (CHEM 541/441)** is where the equivariant
+model side comes from, and it is also where I learned to ask what a model costs rather than only
+what it scores, which is why speed benchmarking is in the plan at all rather than bolted on at
+the end.
+
+**Physical Chemistry** is the reason the target is a transference number and not an energy.
+Energies and forces are what a potential is trained on, and transport is what you actually want
+from an electrolyte. Those are separated by an enormous amount of sampling, and whether a model
+that is accurate on the first is usable for the second is the open question in this whole area.
+I ran into the same gap on one molecule in
+[ethanol-forcefield-comparison](https://github.com/karth-vader/ethanol-forcefield-comparison),
+where force error ranked three models in a different order than the geometry they sampled. This
+project is that question asked somewhere the answer would matter.
+
+## What went wrong
+
+Everything above the fold, and it is worth reading in order, because the failures here were all
+of the same kind: the code ran, reported plausible numbers, and was measuring nothing.
+
+1. **The README said Day 1 for three days** while the work was at Day 4. Trivial, and it is the
+   reason I now treat the status line as part of the code.
+2. **A NaNO3 dataset partially froze mid-trajectory**, with energy drifting -5.3%, because the
+   rigid-ion model's freezing point is not the experimental one and I had taken the temperature
+   from experiment.
+3. **None of the four reference trajectories was ever liquid.** This is the real one. LiNO3 at a
+   nominal 575 K is a frozen solid, with an MSD log-log slope of 0.00 and cations moving 0.70 Å
+   in 100 ps, and the other three are sub-diffusive. Production was NVE and the realised
+   temperature was never recorded, so three of them had drifted to 829 to 851 K and nothing said
+   so. A diffusion coefficient was being fitted to all four regardless, because a straight line
+   can be fitted to anything.
+4. **The premelt path gives wrong answers** and now says so where someone would reach for it.
+
+The common cause is that I was calibrating against experiment while simulating a model that does
+not melt where experiment does. `mlpot.md.melt_scan` exists because of this, and it says LiNO3 is
+molten at 1150 K in this model against a nominal 575 K. The analysis now reports the realised
+temperature, the MSD slope and the net displacement, and refuses a diffusion coefficient that has
+nothing behind it. All four reference runs fail that check.
+
+## What I think comes out of this
+
+If it works, the answer is a cost sheet rather than a discovery: here is what an equivariant
+potential costs to train and run for a molten electrolyte, and here is whether it recovers a
+transport trend that classical MD gets by hand-tuning. That is useful to someone deciding whether
+to spend the compute, and it is a question I have not seen answered for nitrates specifically.
+
+The honest state is that it cannot answer that yet, for a reason worth being blunt about. The
+training labels come from a classical surrogate rather than DFT, so the strongest claim available
+even on a good day is that the MLIP reproduces the surrogate's trend, which is a claim about
+curve-fitting rather than about chemistry. Replacing the surrogate with DFT reference data is the
+step that makes this a real project, and it needs cluster time I have not had.
+
+Order of work: re-run the reference leg at verified-molten temperatures, then DFT labels, then
+training, then transport, then speed. Nothing downstream means anything until the first one is
+done, which is the lesson of the four failures above.
+
 ## Layout
 
 ```
